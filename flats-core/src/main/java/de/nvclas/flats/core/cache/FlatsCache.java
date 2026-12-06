@@ -72,9 +72,8 @@ public class FlatsCache {
      *
      * @param name The name of the {@link Flat} to retrieve. Must not be {@code null}.
      * @return The {@link Flat} object corresponding to the specified name. Never {@code null}.
-     * @throws NullPointerException If no {@link Flat} exists with the given name.
      */
-    public @NotNull Flat getExistingFlat(@NotNull String name) throws NullPointerException {
+    public @NotNull Flat getExistingFlat(@NotNull String name) {
         return Objects.requireNonNull(getFlat(name), "Flat '" + name + "' does not exist.");
     }
 

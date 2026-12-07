@@ -111,7 +111,7 @@ public class ProtectionListener implements Listener {
         Flat toFlat = flatsCache.getFlatAtLocation(event.getToBlock().getLocation());
         Flat fromFlat = flatsCache.getFlatAtLocation(event.getBlock().getLocation());
 
-        if (toFlat != null && !toFlat.equals(fromFlat)) {
+        if (toFlat != null && !Flat.isSame(toFlat, fromFlat)) {
             event.setCancelled(true);
         }
     }

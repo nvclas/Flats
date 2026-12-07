@@ -22,7 +22,7 @@ dependencies {
     testImplementation(libs.flyway.core)
     testImplementation(libs.caffeine)
     testImplementation(libs.junit.jupiter)
-    testImplementation(libs.paper)
+    testImplementation(libs.testPaper)
     testImplementation(libs.mockbukkit)
     testImplementation(libs.sqlite)
     testRuntimeOnly(libs.junit.platform.launcher)
@@ -52,7 +52,7 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.processResources {
     val props = mapOf(
-        "version" to project.version,
+        "version" to "${libs.versions.flats.core.get()}-${libs.versions.flats.lite.get()}",
         "sqliteVersion" to libs.versions.sqlite.get(),
         "flywayVersion" to libs.versions.flyway.get(),
         "caffeineVersion" to libs.versions.caffeine.get()

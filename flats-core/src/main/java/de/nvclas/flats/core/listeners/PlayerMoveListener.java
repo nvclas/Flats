@@ -85,7 +85,7 @@ public class PlayerMoveListener implements Listener {
         Flat currentFlat = playerFlats.get(player);
         Flat newFlat = flatsCache.getFlatAtLocation(location);
 
-        if (Objects.equals(currentFlat, newFlat)) {
+        if (Flat.isSame(currentFlat, newFlat)) {
             return;
         }
 

@@ -11,7 +11,6 @@ import org.bukkit.World;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -23,11 +22,9 @@ public class SpatialIndex {
 
     public static final int GRID_SIZE = 16;
     private static final int MAX_CACHED_GRIDS = 50_000;
-    private static final Duration CACHE_EXPIRATION = Duration.ofMinutes(30);
 
     private final Cache<GridKey, List<FlatArea>> gridCache = Caffeine.newBuilder()
             .maximumSize(MAX_CACHED_GRIDS)
-            .expireAfterAccess(CACHE_EXPIRATION)
             .removalListener((GridKey key, List<FlatArea> loadedAreas, RemovalCause cause) -> {
                 if (cause != RemovalCause.REPLACED) {
                     removeGridKeyReferences(key, loadedAreas);

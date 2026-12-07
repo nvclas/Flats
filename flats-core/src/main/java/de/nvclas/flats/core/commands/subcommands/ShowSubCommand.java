@@ -113,13 +113,13 @@ public class ShowSubCommand implements SubCommand {
         double dz = end.getZ() - start.getZ();
         float length = (float) Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz)));
 
-        float scaleX = dx != 0 ? length : EDGE_THICKNESS;
-        float scaleY = dy != 0 ? length : EDGE_THICKNESS;
-        float scaleZ = dz != 0 ? length : EDGE_THICKNESS;
+        float scaleX = dx == 0 ? EDGE_THICKNESS : length;
+        float scaleY = dy == 0 ? EDGE_THICKNESS : length;
+        float scaleZ = dz == 0 ? EDGE_THICKNESS : length;
 
-        float offsetX = dx != 0 ? 0f : -EDGE_THICKNESS / 2f;
-        float offsetY = dy != 0 ? 0f : -EDGE_THICKNESS / 2f;
-        float offsetZ = dz != 0 ? 0f : -EDGE_THICKNESS / 2f;
+        float offsetX = dx == 0 ? -EDGE_THICKNESS / 2f : 0f;
+        float offsetY = dy == 0 ? -EDGE_THICKNESS / 2f : 0f;
+        float offsetZ = dz == 0 ? -EDGE_THICKNESS / 2f : 0f;
 
         Location origin = new Location(start.getWorld(), Math.min(start.getX(), end.getX()),
                 Math.min(start.getY(), end.getY()), Math.min(start.getZ(), end.getZ()));

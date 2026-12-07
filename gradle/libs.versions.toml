@@ -1,13 +1,14 @@
 [versions]
-flats-lite = "1.0.1"
-flats-pro = "1.0.2"
-flats-core = "3.0.2"
+flats-lite = "1.0.2"
+flats-pro = "1.0.3"
+flats-core = "3.0.3"
 
 annotations = "26.1.+"
 lombok = "9.8.+"
 runPaper = "3.1.+"
 paperweight-userdev = "2.0.+"
-paper = "1.21.11-R0.1-SNAPSHOT"
+paper = "1.20.6-R0.1-SNAPSHOT"
+testPaper = "1.21.11-R0.1-SNAPSHOT"
 mockbukkit = "4.116.+"
 junit-jupiter = "6.1.+"
 junit-platform-launcher = "6.1.+"
@@ -17,7 +18,7 @@ vault = "1.7.+"
 treasury = "2.0.+"
 
 # Specific versions for plugin.yml
-flyway = "12.11.0"
+flyway = "13.13.0"
 sqlite = "3.54.1.0"
 mysql = "26.10.0"
 mariadb = "4.0.0"
@@ -25,7 +26,7 @@ caffeine = "3.3.1"
 
 [libraries]
 annotations = { group = "org.jetbrains", name = "annotations", version.ref = "annotations" }
-paper = { group = "io.papermc.paper", name = "paper-api", version.ref = "paper" }
+testPaper = { group = "io.papermc.paper", name = "paper-api", version.ref = "testPaper" }
 mockbukkit = { group = "org.mockbukkit.mockbukkit", name = "mockbukkit-v1.21", version.ref = "mockbukkit" }
 junit-jupiter = { group = "org.junit.jupiter", name = "junit-jupiter", version.ref = "junit-jupiter" }
 junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher", version.ref = "junit-platform-launcher" }

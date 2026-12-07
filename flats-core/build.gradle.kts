@@ -17,7 +17,7 @@ dependencies {
     testImplementation(libs.flyway.core)
     testImplementation(libs.caffeine)
     testImplementation(libs.junit.jupiter)
-    testImplementation(libs.paper)
+    testImplementation(libs.testPaper)
     testImplementation(libs.mockbukkit)
     testImplementation(libs.sqlite)
     testRuntimeOnly(libs.junit.platform.launcher)

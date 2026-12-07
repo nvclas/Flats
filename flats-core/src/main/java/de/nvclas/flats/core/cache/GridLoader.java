@@ -1,24 +1,33 @@
 package de.nvclas.flats.core.cache;
 
 import de.nvclas.flats.core.storage.StorageAdapter;
+import de.nvclas.flats.core.volumes.Area;
 import lombok.RequiredArgsConstructor;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.concurrent.CancellationException;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
 public class GridLoader {
 
     private final StorageAdapter storageAdapter;
     private final SpatialIndex spatialIndex;
+    /**
+     * Receives the names of all flats found in a freshly loaded grid cell, before the cell becomes visible
+     * in the spatial index. Used to warm the flat cache.
+     */
+    private final Consumer<Collection<String>> flatPreloader;
 
     private final ExecutorService dbExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "Flats-DB-Worker");
@@ -44,19 +53,41 @@ public class GridLoader {
             return CompletableFuture.completedFuture(null);
         }
 
-        CompletableFuture<Void> future = loadingFutures.computeIfAbsent(key, k -> {
-            int minX = gridX * SpatialIndex.GRID_SIZE;
-            int maxX = minX + SpatialIndex.GRID_SIZE - 1;
-            int minZ = gridZ * SpatialIndex.GRID_SIZE;
-            int maxZ = minZ + SpatialIndex.GRID_SIZE - 1;
-
-            return CompletableFuture.supplyAsync(
-                            () -> storageAdapter.getAreasIntersecting(worldName, minX, maxX, minZ, maxZ), dbExecutor)
-                    .thenAccept(areas -> spatialIndex.setAreas(worldName, gridX, gridZ, areas));
-        });
-
-        future.whenComplete((res, ex) -> loadingFutures.remove(key, future));
+        CompletableFuture<Void> future = loadingFutures.computeIfAbsent(key, this::loadCellAsync);
+        future.whenComplete((result, error) -> loadingFutures.remove(key, future));
         return future;
+    }
+
+    private @NotNull CompletableFuture<Void> loadCellAsync(@NotNull SpatialIndex.GridKey key) {
+        return CompletableFuture.runAsync(() -> loadCell(key), dbExecutor);
+    }
+
+    /**
+     * Loads a grid cell from storage and makes it available in the spatial index.
+     * <p>
+     * The flats of the cell are put into the flat cache first, so they are already available
+     * as soon as the cell becomes visible.
+     */
+    private void loadCell(@NotNull SpatialIndex.GridKey key) {
+        List<Area> areas = queryAreas(key);
+        preloadFlats(areas);
+        spatialIndex.setAreas(key.worldName(), key.x(), key.z(), areas);
+    }
+
+    private @NotNull List<Area> queryAreas(@NotNull SpatialIndex.GridKey key) {
+        int minX = key.x() * SpatialIndex.GRID_SIZE;
+        int minZ = key.z() * SpatialIndex.GRID_SIZE;
+        int maxX = minX + SpatialIndex.GRID_SIZE - 1;
+        int maxZ = minZ + SpatialIndex.GRID_SIZE - 1;
+        return storageAdapter.getAreasIntersecting(key.worldName(), minX, maxX, minZ, maxZ);
+    }
+
+    private void preloadFlats(@NotNull List<Area> areas) {
+        if (areas.isEmpty()) {
+            return;
+        }
+        Set<String> flatNames = areas.stream().map(Area::getFlatName).collect(Collectors.toSet());
+        flatPreloader.accept(flatNames);
     }
 
     /**
@@ -85,10 +116,11 @@ public class GridLoader {
     }
 
     /**
-     * Initiates the loading of the grid cell data corresponding to the provided location.
+     * Makes sure the grid cell containing the given location is loaded.
      * <p>
-     * If the data is already loaded, this method does nothing. If it is not loaded, the data is asynchronously
-     * preloaded and the method waits until the loading process is complete.
+     * If it is not, the cell is loaded synchronously on the calling thread instead of waiting for the single
+     * background worker, so the caller never queues up behind pending prefetches. Storage access is serialized
+     * by the storage adapter, so at worst this waits for the one query the worker is currently running.
      *
      * @param location the {@code Location} used to determine the grid cell that needs to be loaded.
      */
@@ -98,14 +130,8 @@ public class GridLoader {
             return;
         }
         SpatialIndex.GridKey key = spatialIndex.getGridKey(location);
-        if (spatialIndex.isLoaded(key)) {
-            return;
-        }
-        CompletableFuture<Void> future = prefetchGridCell(world.getName(), key.x(), key.z());
-        try {
-            future.join();
-        } catch (CancellationException | CompletionException ignored) {
-            // ignored
+        if (!spatialIndex.isLoaded(key)) {
+            loadCell(key);
         }
     }
 

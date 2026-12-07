@@ -12,7 +12,7 @@ import org.bukkit.OfflinePlayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -24,12 +24,10 @@ import java.util.concurrent.CompletableFuture;
 @RequiredArgsConstructor
 public class FlatsCache {
 
-    private static final int MAX_CACHED_FLATS = 1_000;
-    private static final Duration CACHE_EXPIRATION = Duration.ofMinutes(30);
+    private static final int MAX_CACHED_FLATS = 10_000;
 
     private final Cache<String, Flat> cache = Caffeine.newBuilder()
             .maximumSize(MAX_CACHED_FLATS)
-            .expireAfterAccess(CACHE_EXPIRATION)
             .build();
 
     private final SpatialIndex spatialIndex;
@@ -39,7 +37,7 @@ public class FlatsCache {
     public FlatsCache(@NotNull StorageAdapter storageAdapter) {
         this.storageAdapter = storageAdapter;
         this.spatialIndex = new SpatialIndex();
-        this.gridLoader = new GridLoader(storageAdapter, spatialIndex);
+        this.gridLoader = new GridLoader(storageAdapter, spatialIndex, this::preloadFlats);
     }
 
     /**
@@ -53,16 +51,13 @@ public class FlatsCache {
      */
     public @Nullable Flat getFlat(@NotNull String name) {
         String normalizedName = normalizeName(name);
-        Flat flat = cache.getIfPresent(normalizedName);
-        if (flat != null) {
-            return flat;
-        }
+        return cache.get(normalizedName, key -> storageAdapter.loadFlat(name));
+    }
 
-        flat = storageAdapter.loadFlat(name);
-        if (flat != null) {
-            cache.put(normalizedName, flat);
+    private void preloadFlats(@NotNull Collection<String> names) {
+        for (String name : names) {
+            getFlat(name);
         }
-        return flat;
     }
 
     /**

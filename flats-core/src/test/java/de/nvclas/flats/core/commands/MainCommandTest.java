@@ -256,6 +256,25 @@ class MainCommandTest {
             assertTrue(flatsCache.existsFlat(testFlatName), "Flat should exist after being added.");
         }
 
+        @ParameterizedTest(name = "Name \"{0}\" should be rejected")
+        @CsvSource({"Ägypten", "my.flat", "flat!", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})
+        @DisplayName("Add command rejects invalid flat names")
+        void addCommandInvalidName(String flatName) {
+            setupValidSelection();
+            executeCommandWithPermission("flats add " + flatName, Permission.EDIT_FLATS);
+            verifyMessageEquals("add.invalid_name");
+            assertFalse(flatsCache.existsFlat(flatName), "Flat with an invalid name should not be created.");
+        }
+
+        @ParameterizedTest(name = "Name \"{0}\" should be accepted")
+        @CsvSource({"My_Flat-1", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"})
+        @DisplayName("Add command accepts valid flat names")
+        void addCommandValidName(String flatName) {
+            setupValidSelection();
+            executeCommandWithPermission("flats add " + flatName, Permission.EDIT_FLATS);
+            verifyMessageEquals("add.success", flatName);
+        }
+
         @Test
         @DisplayName("Creating a flat that intersects an existing flat returns error message")
         void flatIntersectionError() {

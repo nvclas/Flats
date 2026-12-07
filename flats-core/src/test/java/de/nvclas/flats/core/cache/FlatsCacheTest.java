@@ -133,4 +133,16 @@ class FlatsCacheTest {
         Flat result = flatsCache.getFlatAtLocation(targetLoc);
         assertNull(result);
     }
+
+    @Test
+    @DisplayName("Flat names are case-insensitive")
+    void testFlatNamesAreCaseInsensitive() {
+        Area area = new Area(new Location(world, 0, 10, 0), new Location(world, 5, 20, 5), "Office");
+        plugin.getStorageAdapter().saveFlat(new Flat("Office", area));
+
+        Flat result = flatsCache.getFlat("oFFICE");
+
+        assertNotNull(result, "Flat should be found regardless of casing");
+        assertEquals("Office", result.getName(), "Should keep the original casing");
+    }
 }

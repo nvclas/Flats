@@ -97,12 +97,12 @@ public class Flat {
      *
      * @param flat      The first {@link Flat} instance to compare.
      * @param otherFlat The second {@link Flat} instance to compare.
-     * @return {@code true} if the flats have the same name (case-insensitive); {@code false} otherwise.
+     * @return {@code true} if the flats have the same name; {@code false} otherwise.
      */
     public static boolean isSame(Flat flat, Flat otherFlat) {
         if (flat == null || otherFlat == null) {
             return flat == otherFlat;
         }
-        return flat.getName().equalsIgnoreCase(otherFlat.getName());
+        return flat.getName().equals(otherFlat.getName());
     }
 }

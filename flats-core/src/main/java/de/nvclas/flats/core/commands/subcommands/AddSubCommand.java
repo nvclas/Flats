@@ -12,7 +12,11 @@ import de.nvclas.flats.core.volumes.Selection;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.regex.Pattern;
+
 public class AddSubCommand implements SubCommand {
+
+    private static final Pattern VALID_FLAT_NAME = Pattern.compile("[A-Za-z0-9_-]{1,64}");
 
     private final BaseFlats plugin;
     private final ConfigAdapter configAdapter;
@@ -41,19 +45,18 @@ public class AddSubCommand implements SubCommand {
         }
 
         String flatName = args[1];
-        if (flatName.length() > 64) {
-            player.sendMessage(plugin.getPrefix() + I18n.translate("add.name_too_long"));
+        if (!VALID_FLAT_NAME.matcher(flatName).matches()) {
+            player.sendMessage(plugin.getPrefix() + I18n.translate("add.invalid_name"));
             return;
         }
 
-        Area area = Area.fromSelection(selection, flatName);
         Flat flat = flatsCache.getFlat(flatName);
         if (flat == null) {
-            flatsCache.create(flatName, area);
+            flatsCache.create(flatName, Area.fromSelection(selection, flatName));
             player.sendMessage(plugin.getPrefix() + I18n.translate("add.success", flatName));
             return;
         }
-        flatsCache.addAreaToFlat(flat, area);
+        flatsCache.addAreaToFlat(flat, Area.fromSelection(selection, flat.getName()));
         player.sendMessage(plugin.getPrefix() + I18n.translate("add.area_added", flat.getName()));
     }
 

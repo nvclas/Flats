@@ -20,6 +20,10 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Manages a cache of flats and provides methods to interact with them.
+ * <p>
+ * Flat names are case-insensitive, and this class is the only place in Java that has to care about that.
+ * Names coming from outside (e.g. command arguments) are resolved to a {@link Flat} here. From then on,
+ * {@link Flat#getName()} is the canonical name and can be compared exactly.
  */
 @RequiredArgsConstructor
 public class FlatsCache {

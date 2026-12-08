@@ -25,10 +25,7 @@ public class SpatialIndex {
     private final Cache<GridKey, List<FlatArea>> gridCache = Caffeine.newBuilder()
             .maximumSize(MAX_CACHED_GRIDS)
             .removalListener((GridKey key, List<FlatArea> loadedAreas, RemovalCause cause) -> {
-                if (cause != RemovalCause.REPLACED) {
-                    if (key == null || loadedAreas == null) {
-                        return;
-                    }
+                if (cause != RemovalCause.REPLACED && key != null && loadedAreas != null) {
                     removeGridKeyReferences(key, loadedAreas);
                 }
             })

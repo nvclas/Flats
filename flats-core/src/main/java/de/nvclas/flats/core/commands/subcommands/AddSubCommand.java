@@ -45,13 +45,12 @@ public class AddSubCommand implements SubCommand {
         }
 
         String flatName = args[1];
-        if (!VALID_FLAT_NAME.matcher(flatName).matches()) {
-            player.sendMessage(plugin.getPrefix() + I18n.translate("add.invalid_name"));
-            return;
-        }
-
         Flat flat = flatsCache.getFlat(flatName);
         if (flat == null) {
+            if (!VALID_FLAT_NAME.matcher(flatName).matches()) {
+                player.sendMessage(plugin.getPrefix() + I18n.translate("add.invalid_name"));
+                return;
+            }
             flatsCache.create(flatName, Area.fromSelection(selection, flatName));
             player.sendMessage(plugin.getPrefix() + I18n.translate("add.success", flatName));
             return;

@@ -276,6 +276,16 @@ class MainCommandTest {
         }
 
         @Test
+        @DisplayName("Add command adds areas to existing flats with an invalid name")
+        void addCommandExistingInvalidName() {
+            flatsCache.create("Ägypten",
+                    new Area(new Location(world, 2000, 0, 2000), new Location(world, 2010, 10, 2010), "Ägypten"));
+            setupValidSelection();
+            executeCommandWithPermission("flats add Ägypten", Permission.EDIT_FLATS);
+            verifyMessageEquals("add.area_added", "Ägypten");
+        }
+
+        @Test
         @DisplayName("Creating a flat that intersects an existing flat returns error message")
         void flatIntersectionError() {
             createValidFlat();

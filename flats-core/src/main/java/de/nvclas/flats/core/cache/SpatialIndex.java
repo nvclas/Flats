@@ -26,6 +26,9 @@ public class SpatialIndex {
             .maximumSize(MAX_CACHED_GRIDS)
             .removalListener((GridKey key, List<FlatArea> loadedAreas, RemovalCause cause) -> {
                 if (cause != RemovalCause.REPLACED) {
+                    if (key == null || loadedAreas == null) {
+                        return;
+                    }
                     removeGridKeyReferences(key, loadedAreas);
                 }
             })

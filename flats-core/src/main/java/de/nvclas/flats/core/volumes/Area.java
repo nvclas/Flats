@@ -109,12 +109,15 @@ public class Area {
 
     private static boolean isEdge(@NotNull Location a, @NotNull Location b) {
         int sameCoords = 0;
-        if (a.getX() == b.getX())
+        if (a.getX() == b.getX()) {
             sameCoords++;
-        if (a.getY() == b.getY())
+        }
+        if (a.getY() == b.getY()) {
             sameCoords++;
-        if (a.getZ() == b.getZ())
+        }
+        if (a.getZ() == b.getZ()) {
             sameCoords++;
+        }
         return sameCoords == 2;
     }
 
@@ -227,5 +230,4 @@ public class Area {
             return worldName + ":" + minX + "," + minY + "," + minZ + ";" + maxX + "," + maxY + "," + maxZ;
         }
     }
-
 }

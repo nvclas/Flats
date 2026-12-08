@@ -68,5 +68,4 @@ public class ListSubCommand implements SubCommand {
             }
         }
     }
-
 }

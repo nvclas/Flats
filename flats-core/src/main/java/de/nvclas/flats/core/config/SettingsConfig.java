@@ -59,7 +59,6 @@ public class SettingsConfig extends Config implements ConfigAdapter {
         return getConfigFile().getString(PATH_LANGUAGE, DEFAULT_LANGUAGE);
     }
 
-
     /**
      * Retrieves the maximum allowed size for a flat from the configuration.
      * <p>

@@ -22,5 +22,4 @@ public class TestUtils {
         actual = actual.replaceAll("§.", "");
         Assertions.assertEquals(expected, actual);
     }
-
 }

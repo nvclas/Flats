@@ -35,6 +35,20 @@ public class Flat {
     }
 
     /**
+     * Checks if two {@link Flat} instances are considered the same based on their names.
+     *
+     * @param flat      The first {@link Flat} instance to compare.
+     * @param otherFlat The second {@link Flat} instance to compare.
+     * @return {@code true} if the flats have the same name; {@code false} otherwise.
+     */
+    public static boolean isSame(Flat flat, Flat otherFlat) {
+        if (flat == null || otherFlat == null) {
+            return flat == otherFlat;
+        }
+        return flat.getName().equals(otherFlat.getName());
+    }
+
+    /**
      * Checks whether the specified {@link OfflinePlayer} is the owner of this {@code Flat}.
      *
      * @param player The {@link OfflinePlayer} to check. Must not be null.
@@ -90,19 +104,5 @@ public class Flat {
      */
     public void addArea(@NotNull Area area) {
         areas.add(area);
-    }
-
-    /**
-     * Checks if two {@link Flat} instances are considered the same based on their names.
-     *
-     * @param flat      The first {@link Flat} instance to compare.
-     * @param otherFlat The second {@link Flat} instance to compare.
-     * @return {@code true} if the flats have the same name; {@code false} otherwise.
-     */
-    public static boolean isSame(Flat flat, Flat otherFlat) {
-        if (flat == null || otherFlat == null) {
-            return flat == otherFlat;
-        }
-        return flat.getName().equals(otherFlat.getName());
     }
 }

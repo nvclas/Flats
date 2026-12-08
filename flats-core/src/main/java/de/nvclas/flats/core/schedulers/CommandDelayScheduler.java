@@ -83,5 +83,4 @@ public class CommandDelayScheduler {
             }
         }.runTaskTimerAsynchronously(plugin, 0, 20);
     }
-
 }

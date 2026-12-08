@@ -37,5 +37,4 @@ public class FlatsCommandUtils {
         }
         return flat;
     }
-
 }

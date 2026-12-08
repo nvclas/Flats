@@ -51,5 +51,4 @@ public class SelectionItem {
         });
         return is;
     }
-
 }

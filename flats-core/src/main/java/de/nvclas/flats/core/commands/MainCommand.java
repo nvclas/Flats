@@ -14,10 +14,10 @@ import de.nvclas.flats.core.commands.subcommands.UnclaimSubCommand;
 import de.nvclas.flats.core.commands.subcommands.UntrustSubCommand;
 import de.nvclas.flats.core.commands.subcommands.UpdateSubCommand;
 import de.nvclas.flats.core.config.ConfigAdapter;
+import de.nvclas.flats.core.util.CommandUtils;
 import de.nvclas.flats.core.util.I18n;
 import de.nvclas.flats.core.util.Permission;
 import de.nvclas.flats.core.volumes.Flat;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -202,7 +202,7 @@ public class MainCommand implements CommandExecutor, TabCompleter {
         String lowerInput = input.toLowerCase(Locale.ROOT);
         return flat.getTrusted()
                 .stream()
-                .map(OfflinePlayer::getName)
+                .map(CommandUtils::findPlayerName)
                 .filter(Objects::nonNull)
                 .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(lowerInput))
                 .toList();

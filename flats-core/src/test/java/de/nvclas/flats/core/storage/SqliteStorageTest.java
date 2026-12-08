@@ -12,6 +12,7 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.MockBukkitExtension;
 import org.mockbukkit.mockbukkit.MockBukkitInject;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
 import java.sql.Connection;
@@ -23,6 +24,7 @@ import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -75,6 +77,25 @@ class SqliteStorageTest {
         assertEquals(0, loadedArea.getMinZ(), "minZ should be preserved");
         assertEquals(10, loadedArea.getMaxZ(), "maxZ should be preserved");
         assertNull(loadedArea.getPos1().getWorld(), "World reference should remain null for an unloaded world");
+    }
+
+    @Test
+    @DisplayName("Owner and trusted players are restored after loading a flat")
+    void testLoadFlatWithPlayers() {
+        PlayerMock owner = server.addPlayer();
+        PlayerMock trusted = server.addPlayer();
+        Flat flat = new Flat("my_flat",
+                Area.fromRawData("world", new Area.Bounds(0, 10, 0, 20, 0, 10), "my_flat"));
+        flat.setOwner(owner);
+        flat.addTrusted(trusted);
+        plugin.getStorageAdapter().saveFlat(flat);
+
+        Flat loaded = plugin.getStorageAdapter().loadFlat("my_flat");
+
+        assertNotNull(loaded, "Flat should be loaded");
+        assertTrue(loaded.isOwner(owner), "Owner should be preserved after load");
+        assertTrue(loaded.isTrusted(trusted), "Trusted player should be preserved after load");
+        assertFalse(loaded.isTrusted(owner), "Owner should not be listed as trusted");
     }
 
     @Test

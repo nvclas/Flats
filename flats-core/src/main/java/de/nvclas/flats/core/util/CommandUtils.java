@@ -9,6 +9,8 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.UUID;
+
 /**
  * Utility class that provides methods for working with commands and player-related operations.
  */
@@ -32,6 +34,16 @@ public class CommandUtils {
             return null;
         }
         return target;
+    }
+
+    /**
+     * Finds the last known name of a player.
+     *
+     * @param playerId The unique id of the player. Must not be null.
+     * @return The name of the player, or {@code null} if the server does not know it.
+     */
+    public @Nullable String findPlayerName(@NotNull UUID playerId) {
+        return Bukkit.getOfflinePlayer(playerId).getName();
     }
 
     /**

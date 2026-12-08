@@ -17,7 +17,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.SequencedSet;
 import java.util.UUID;
 import java.util.logging.Level;
 
@@ -145,7 +147,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
     private void upsertFlatMetadata(@NotNull Flat flat) throws SQLException {
         try (PreparedStatement ps = connection.prepareStatement(getUpsertFlatSql())) {
             ps.setString(1, flat.getName());
-            ps.setString(2, flat.getOwner() == null ? null : flat.getOwner().getUniqueId().toString());
+            ps.setString(2, flat.getOwner() == null ? null : flat.getOwner().toString());
             ps.executeUpdate();
         }
     }
@@ -181,9 +183,9 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
         try (PreparedStatement ps = connection.prepareStatement(
                 "INSERT INTO trusted (flat_name, player_uuid) VALUES (?, ?)")) {
-            for (OfflinePlayer player : flat.getTrusted()) {
+            for (UUID playerId : flat.getTrusted()) {
                 ps.setString(1, flat.getName());
-                ps.setString(2, player.getUniqueId().toString());
+                ps.setString(2, playerId.toString());
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -221,7 +223,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
             }
 
             List<Area> areas = loadAreas(metadata.name());
-            List<OfflinePlayer> trusted = loadTrustedPlayers(metadata.name());
+            SequencedSet<UUID> trusted = loadTrustedPlayers(metadata.name());
 
             return new Flat(metadata.name(), metadata.owner(), areas, trusted);
         } catch (SQLException e) {
@@ -237,9 +239,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                 if (rs.next()) {
                     String name = rs.getString("name");
                     String uuidStr = rs.getString("owner_uuid");
-                    OfflinePlayer owner = uuidStr != null && !uuidStr.isEmpty()
-                            ? Bukkit.getOfflinePlayer(UUID.fromString(uuidStr))
-                            : null;
+                    UUID owner = uuidStr != null && !uuidStr.isEmpty() ? UUID.fromString(uuidStr) : null;
                     return new FlatMetadata(name, owner);
                 }
             }
@@ -261,8 +261,8 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
         return areas;
     }
 
-    private @NotNull List<OfflinePlayer> loadTrustedPlayers(@NotNull String flatName) throws SQLException {
-        List<OfflinePlayer> trusted = new ArrayList<>();
+    private @NotNull SequencedSet<UUID> loadTrustedPlayers(@NotNull String flatName) throws SQLException {
+        SequencedSet<UUID> trusted = new LinkedHashSet<>();
         try (PreparedStatement ps = connection.prepareStatement(
                 "SELECT player_uuid FROM trusted WHERE flat_name = ?")) {
             ps.setString(1, flatName);
@@ -270,7 +270,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                 while (rs.next()) {
                     String uuidStr = rs.getString("player_uuid");
                     if (uuidStr != null && !uuidStr.isEmpty()) {
-                        trusted.add(Bukkit.getOfflinePlayer(UUID.fromString(uuidStr)));
+                        trusted.add(UUID.fromString(uuidStr));
                     }
                 }
             }
@@ -413,6 +413,6 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
         return Area.fromRawData(worldName, new Area.Bounds(minX, maxX, minY, maxY, minZ, maxZ), flatName);
     }
 
-    private record FlatMetadata(@NotNull String name, @Nullable OfflinePlayer owner) {
+    private record FlatMetadata(@NotNull String name, @Nullable UUID owner) {
     }
 }

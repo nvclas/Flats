@@ -223,8 +223,8 @@ public class ProtectionListener implements Listener {
     }
 
     /**
-     * Items such as armor stands or spawn eggs appear next to the clicked block. Only the item is denied instead of
-     * cancelling the event, so that the clicked block itself (e.g. a door next to a flat) stays usable.
+     * Denies the use of the held item if it would affect a flat next to the clicked block, e.g. by placing an armor
+     * stand or using a spawn egg. The interaction with the clicked block itself stays unaffected.
      */
     private void denyItemUseIntoFlat(@NotNull PlayerInteractEvent event, @NotNull Block clickedBlock) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) {

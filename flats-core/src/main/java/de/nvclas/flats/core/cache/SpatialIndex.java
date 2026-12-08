@@ -4,7 +4,6 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.RemovalCause;
 import de.nvclas.flats.core.volumes.Area;
-import de.nvclas.flats.core.volumes.Flat;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -151,7 +150,6 @@ public class SpatialIndex {
 
     /**
      * Represents a simplified, lightweight version of an {@link Area} for use within the spatial index.
-     * Storing these instead of full {@link Flat} objects significantly reduces memory consumption.
      */
     private record FlatArea(String flatName, String worldName, int minX, int maxX, int minY, int maxY, int minZ,
                             int maxZ) {
@@ -175,6 +173,10 @@ public class SpatialIndex {
 
     /**
      * A key for the grid cache, representing a grid cell's coordinates within a specific world.
+     *
+     * @param worldName the name of the world
+     * @param x         the X coordinate of the grid cell
+     * @param z         the Z coordinate of the grid cell
      */
     public record GridKey(String worldName, int x, int z) {
     }

@@ -118,9 +118,8 @@ public class GridLoader {
     /**
      * Makes sure the grid cell containing the given location is loaded.
      * <p>
-     * If it is not, the cell is loaded synchronously on the calling thread instead of waiting for the single
-     * background worker, so the caller never queues up behind pending prefetches. Storage access is serialized
-     * by the storage adapter, so at worst this waits for the one query the worker is currently running.
+     * If it is not, the cell is loaded synchronously on the calling thread, independently of pending prefetches.
+     * Storage access is serialized by the storage adapter, so the call may wait for a query that is currently running.
      *
      * @param location the {@code Location} used to determine the grid cell that needs to be loaded.
      */

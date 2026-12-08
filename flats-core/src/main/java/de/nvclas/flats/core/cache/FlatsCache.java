@@ -170,7 +170,7 @@ public class FlatsCache {
      * Saves the specified {@link Flat} to persistent storage and updates the internal cache.
      * The provided flat must have a valid name and adhere to the system's required state.
      * An {@link FlatUpdateEvent} of type {@link FlatUpdateEvent.Action#UPDATED} is triggered
-     * upon successful completion.
+     * afterwards.
      *
      * @param flat The {@link Flat} to be saved. Must not be null.
      */
@@ -224,12 +224,12 @@ public class FlatsCache {
     }
 
     /**
-     * Retrieves the total count of flats currently stored in the cache or backend system.
+     * Retrieves the total count of flats currently stored.
      *
      * <p>
      * This method delegates the retrieval to the underlying {@link StorageAdapter}.
      *
-     * @return The total number of flats across all storage layers.
+     * @return The total number of stored flats.
      */
     public int getTotalFlatsCount() {
         return storageAdapter.getTotalFlatsCount();
@@ -282,6 +282,7 @@ public class FlatsCache {
      * @param maxX      the maximum X-coordinate of the bounding box.
      * @param minZ      the minimum Z-coordinate of the bounding box.
      * @param maxZ      the maximum Z-coordinate of the bounding box.
+     * @return a list of the intersecting {@link Area}s; never {@code null}.
      */
     public @NotNull List<Area> getAreasIntersecting(@NotNull String worldName, int minX, int maxX, int minZ, int maxZ) {
         return storageAdapter.getAreasIntersecting(worldName, minX, maxX, minZ, maxZ);

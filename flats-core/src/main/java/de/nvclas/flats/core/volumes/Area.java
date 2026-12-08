@@ -154,7 +154,7 @@ public class Area {
     /**
      * Computes the 12 edges of this area's bounding box, in world space (i.e. at block
      * boundaries, one block "outside" the max coordinates, so the frame wraps the full
-     * volume rather than cutting through the outer blocks).
+     * volume).
      *
      * @return a list of the 12 {@link Edge}s of the bounding box, or an empty list if this
      * area's world is not currently loaded.

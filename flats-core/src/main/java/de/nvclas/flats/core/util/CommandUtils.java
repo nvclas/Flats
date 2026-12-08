@@ -51,6 +51,7 @@ public class CommandUtils {
      * <p>
      * If the command is on cooldown, informs the player of the remaining delay.
      *
+     * @param plugin          The {@link BaseFlats} plugin instance. Must not be null.
      * @param player          The {@link Player} for whom the cooldown is being checked. Must not be null.
      * @param fullCommandName The name of the command to check. Must not be null.
      * @return {@code true} if the command is on cooldown for the player, {@code false} otherwise.

@@ -146,12 +146,13 @@ public enum Permission {
     }
 
     /**
-     * Determines whether the specified player can be trusted based on the provided settings configuration.
+     * Determines whether the specified player is allowed to trust other players based on the provided settings
+     * configuration.
      *
      * @param plugin        The active plugin instance providing the permission prefix.
-     * @param player        The {@link Player} whose trustworthiness is being checked.
+     * @param player        The {@link Player} whose permissions are being checked.
      * @param configAdapter The {@link ConfigAdapter} instance containing permission-related settings.
-     * @return {@code true} if the player can be trusted; {@code false} otherwise.
+     * @return {@code true} if the player is allowed to trust other players; {@code false} otherwise.
      */
     public static boolean canTrustPlayers(@NotNull BaseFlats plugin, @NotNull Player player,
             @NotNull ConfigAdapter configAdapter) {

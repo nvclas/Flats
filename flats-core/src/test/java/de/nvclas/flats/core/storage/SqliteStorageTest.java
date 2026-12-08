@@ -20,6 +20,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -74,6 +75,17 @@ class SqliteStorageTest {
         assertEquals(0, loadedArea.getMinZ(), "minZ should be preserved");
         assertEquals(10, loadedArea.getMaxZ(), "maxZ should be preserved");
         assertNull(loadedArea.getPos1().getWorld(), "World reference should remain null for an unloaded world");
+    }
+
+    @Test
+    @DisplayName("Filtering flat names treats wildcards in the prefix literally")
+    void testFilteredFlatNames() {
+        Area area = Area.fromRawData("world", new Area.Bounds(0, 10, 0, 20, 0, 10), "my_flat");
+        plugin.getStorageAdapter().saveFlat(new Flat("my_flat", area));
+        plugin.getStorageAdapter().saveFlat(new Flat("myXflat", area));
+
+        assertEquals(List.of("my_flat"), plugin.getStorageAdapter().getFilteredFlatNames("my_", 10),
+                "Underscore should not match any character");
     }
 
     @Test

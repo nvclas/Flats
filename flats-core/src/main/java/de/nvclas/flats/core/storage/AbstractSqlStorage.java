@@ -52,7 +52,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
     }
 
     protected @NotNull String getFilteredFlatNamesSql() {
-        return "SELECT name FROM flats WHERE name LIKE ? ESCAPE '\\' ORDER BY name LIMIT ?";
+        return "SELECT name FROM flats WHERE name LIKE ? ESCAPE '!' ORDER BY name LIMIT ?";
     }
 
     protected @Nullable String getUsername() {
@@ -371,7 +371,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
     }
 
     protected @NotNull String escapeLikePattern(@NotNull String input) {
-        return input.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return input.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     @Override

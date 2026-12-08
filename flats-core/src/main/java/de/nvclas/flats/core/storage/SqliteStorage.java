@@ -80,6 +80,6 @@ public class SqliteStorage extends AbstractSqlStorage {
 
     @Override
     protected @NotNull String getFilteredFlatNamesSql() {
-        return "SELECT name FROM flats WHERE name LIKE ? ESCAPE '\\' ORDER BY name COLLATE NOCASE LIMIT ?";
+        return "SELECT name FROM flats WHERE name LIKE ? ESCAPE '!' ORDER BY name COLLATE NOCASE LIMIT ?";
     }
 }

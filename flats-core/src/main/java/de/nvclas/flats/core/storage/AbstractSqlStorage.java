@@ -31,6 +31,8 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
         this.plugin = plugin;
     }
 
+    protected abstract @NotNull String getDriverClassName();
+
     protected abstract @NotNull String getJdbcUrl();
 
     protected abstract @NotNull String getMigrationLocation();
@@ -67,6 +69,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     @Override
     public void initConnection() {
+        loadDriver();
         try {
             String username = getUsername();
             if (username != null) {
@@ -78,6 +81,18 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
             configureConnection(connection);
         } catch (SQLException e) {
             throw new IllegalStateException("Could not initialize database connection", e);
+        }
+    }
+
+    /**
+     * Registers the JDBC driver. Drivers from the {@code libraries} of the plugin.yml are not discovered by
+     * {@link DriverManager} on its own.
+     */
+    private void loadDriver() {
+        try {
+            Class.forName(getDriverClassName());
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("Could not load database driver " + getDriverClassName(), e);
         }
     }
 

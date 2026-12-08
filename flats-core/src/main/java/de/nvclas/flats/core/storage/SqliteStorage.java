@@ -22,6 +22,11 @@ public class SqliteStorage extends AbstractSqlStorage {
     }
 
     @Override
+    protected @NotNull String getDriverClassName() {
+        return "org.sqlite.JDBC";
+    }
+
+    @Override
     protected @NotNull String getJdbcUrl() {
         return "jdbc:sqlite:" + new File(plugin.getDataFolder(), fileName).getAbsolutePath();
     }

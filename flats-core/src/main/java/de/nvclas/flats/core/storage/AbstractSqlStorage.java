@@ -16,6 +16,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -28,9 +30,11 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     protected static final int CONNECT_TIMEOUT_MILLIS = 3000;
     private static final int VALIDATION_TIMEOUT_SECONDS = 2;
+    private static final Duration RECONNECT_DELAY = Duration.ofSeconds(5);
 
     protected final BaseFlats plugin;
     protected Connection connection;
+    private Instant nextReconnectAttempt = Instant.MIN;
 
     protected AbstractSqlStorage(@NotNull BaseFlats plugin) {
         this.plugin = plugin;
@@ -95,11 +99,19 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     /**
      * Returns the database connection and opens a new one if the current connection is no longer valid.
+     * After a failed attempt, the next one is made once {@link #RECONNECT_DELAY} has passed.
+     *
+     * @throws StorageException if the connection is invalid and no new attempt is due yet
      */
     private @NotNull Connection getConnection() throws SQLException {
         if (!connection.isValid(VALIDATION_TIMEOUT_SECONDS)) {
+            if (Instant.now().isBefore(nextReconnectAttempt)) {
+                throw new StorageException("Database is unavailable");
+            }
+            nextReconnectAttempt = Instant.now().plus(RECONNECT_DELAY);
             connection.close();
             openConnection();
+            nextReconnectAttempt = Instant.MIN;
         }
         return connection;
     }
@@ -156,7 +168,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
             connection.commit();
         } catch (SQLException e) {
             rollbackTransaction(e);
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not save flat " + flat.getName());
+            throw failure("Could not save flat " + flat.getName(), e);
         } finally {
             resetAutoCommit();
         }
@@ -212,7 +224,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     private void rollbackTransaction(@NotNull SQLException originalException) {
         try {
-            if (connection != null) {
+            if (!connection.isClosed()) {
                 connection.rollback();
             }
         } catch (SQLException e) {
@@ -224,7 +236,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     private void resetAutoCommit() {
         try {
-            if (connection != null) {
+            if (!connection.isClosed()) {
                 connection.setAutoCommit(true);
             }
         } catch (SQLException e) {
@@ -245,8 +257,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
             return new Flat(metadata.name(), metadata.owner(), areas, trusted);
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not load flat " + name);
-            return null;
+            throw failure("Could not load flat " + name, e);
         }
     }
 
@@ -302,7 +313,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
             ps.setString(1, name);
             ps.executeUpdate();
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not delete flat " + name);
+            throw failure("Could not delete flat " + name, e);
         }
     }
 
@@ -317,7 +328,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                 }
             }
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not get owned flats count for " + player.getName());
+            throw failure("Could not get owned flats count for " + player.getName(), e);
         }
         return 0;
     }
@@ -335,20 +346,19 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                 return rs.next();
             }
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not check if flat exists: " + name);
+            throw failure("Could not check if flat exists: " + name, e);
         }
-        return false;
     }
 
     @Override
     public synchronized int getTotalFlatsCount() {
-        try (Statement statement = getConnection().createStatement();
-                ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM flats")) {
+        try (Statement statement = getConnection().createStatement(); ResultSet rs = statement.executeQuery(
+                "SELECT COUNT(*) FROM flats")) {
             if (rs.next()) {
                 return rs.getInt(1);
             }
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not get total flats count");
+            throw failure("Could not get total flats count", e);
         }
         return 0;
     }
@@ -365,10 +375,10 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                     names.add(rs.getString("name"));
                 }
             }
+            return names;
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not get paginated flat names");
+            throw failure("Could not get paginated flat names", e);
         }
-        return names;
     }
 
     @Override
@@ -383,10 +393,15 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                     names.add(rs.getString("name"));
                 }
             }
+            return names;
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not get filtered flat names");
+            throw failure("Could not get filtered flat names", e);
         }
-        return names;
+    }
+
+    private @NotNull StorageException failure(@NotNull String message, @NotNull SQLException cause) {
+        plugin.getLogger().log(Level.SEVERE, cause, () -> message);
+        return new StorageException(message, cause);
     }
 
     protected @NotNull String escapeLikePattern(@NotNull String input) {
@@ -414,10 +429,10 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                     areas.add(mapResultSetToArea(rs, rs.getString("flat_name")));
                 }
             }
+            return areas;
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not get areas intersecting " + worldName);
+            throw failure("Could not get areas intersecting " + worldName, e);
         }
-        return areas;
     }
 
     private @NotNull Area mapResultSetToArea(@NotNull ResultSet rs, @NotNull String flatName) throws SQLException {

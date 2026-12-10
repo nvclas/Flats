@@ -4,6 +4,7 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import de.nvclas.flats.core.events.FlatUpdateEvent;
 import de.nvclas.flats.core.storage.StorageAdapter;
+import de.nvclas.flats.core.storage.StorageException;
 import de.nvclas.flats.core.volumes.Area;
 import de.nvclas.flats.core.volumes.Flat;
 import lombok.RequiredArgsConstructor;
@@ -173,9 +174,16 @@ public class FlatsCache {
      * afterwards.
      *
      * @param flat The {@link Flat} to be saved. Must not be null.
+     * @throws StorageException if saving fails. The flat is removed from the cache, so it is loaded again on the
+     *                          next access.
      */
     public void save(@NotNull Flat flat) {
-        storageAdapter.saveFlat(flat);
+        try {
+            storageAdapter.saveFlat(flat);
+        } catch (StorageException e) {
+            cache.invalidate(normalizeName(flat.getName()));
+            throw e;
+        }
         cache.put(normalizeName(flat.getName()), flat);
 
         fireEvent(flat, FlatUpdateEvent.Action.UPDATED);

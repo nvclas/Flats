@@ -9,6 +9,7 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.event.Event;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockBurnEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.block.BlockPistonExtendEvent;
@@ -30,6 +31,11 @@ import org.mockbukkit.mockbukkit.MockBukkitInject;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
+import java.io.File;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -152,5 +158,20 @@ class ProtectionListenerTest {
 
         assertTrue(burn.isCancelled());
         assertTrue(ignite.isCancelled());
+    }
+
+    @Test
+    @DisplayName("Blocks cannot be broken where the storage cannot be checked")
+    void unavailableStorage() throws SQLException {
+        File dbFile = new File(plugin.getDataFolder(), plugin.getConfigAdapter().getSqliteFileName());
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + dbFile.getAbsolutePath());
+                Statement statement = connection.createStatement()) {
+            statement.execute("DROP TABLE areas");
+        }
+        BlockBreakEvent event = new BlockBreakEvent(world.getBlockAt(5_000, 64, 5_000), player);
+
+        listener.onBlockBreak(event);
+
+        assertTrue(event.isCancelled());
     }
 }

@@ -26,6 +26,9 @@ import java.util.logging.Level;
 @SuppressWarnings({"SqlSourceToSinkFlow", "java:S2077"}) // SQL comes from internal classes, they are safe
 public abstract class AbstractSqlStorage implements StorageAdapter {
 
+    protected static final int CONNECT_TIMEOUT_MILLIS = 3000;
+    private static final int VALIDATION_TIMEOUT_SECONDS = 2;
+
     protected final BaseFlats plugin;
     protected Connection connection;
 
@@ -73,17 +76,32 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
     public void initConnection() {
         loadDriver();
         try {
-            String username = getUsername();
-            if (username != null) {
-                connection = DriverManager.getConnection(getJdbcUrl(), username, getPassword());
-            } else {
-                connection = DriverManager.getConnection(getJdbcUrl());
-            }
-
-            configureConnection(connection);
+            openConnection();
         } catch (SQLException e) {
             throw new IllegalStateException("Could not initialize database connection", e);
         }
+    }
+
+    private void openConnection() throws SQLException {
+        String username = getUsername();
+        if (username != null) {
+            connection = DriverManager.getConnection(getJdbcUrl(), username, getPassword());
+        } else {
+            connection = DriverManager.getConnection(getJdbcUrl());
+        }
+
+        configureConnection(connection);
+    }
+
+    /**
+     * Returns the database connection and opens a new one if the current connection is no longer valid.
+     */
+    private @NotNull Connection getConnection() throws SQLException {
+        if (!connection.isValid(VALIDATION_TIMEOUT_SECONDS)) {
+            connection.close();
+            openConnection();
+        }
+        return connection;
     }
 
     /**
@@ -129,7 +147,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
     @Override
     public synchronized void saveFlat(@NotNull Flat flat) {
         try {
-            connection.setAutoCommit(false);
+            getConnection().setAutoCommit(false);
 
             upsertFlatMetadata(flat);
             replaceAreas(flat);
@@ -233,7 +251,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
     }
 
     private @Nullable FlatMetadata loadMetadata(@NotNull String flatName) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement(getLoadFlatMetadataSql())) {
+        try (PreparedStatement ps = getConnection().prepareStatement(getLoadFlatMetadataSql())) {
             ps.setString(1, flatName);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -280,7 +298,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     @Override
     public synchronized void deleteFlat(@NotNull String name) {
-        try (PreparedStatement ps = connection.prepareStatement(getDeleteFlatSql())) {
+        try (PreparedStatement ps = getConnection().prepareStatement(getDeleteFlatSql())) {
             ps.setString(1, name);
             ps.executeUpdate();
         } catch (SQLException e) {
@@ -290,7 +308,8 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     @Override
     public synchronized int getOwnedFlatsCount(@NotNull OfflinePlayer player) {
-        try (PreparedStatement ps = connection.prepareStatement("SELECT COUNT(*) FROM flats WHERE owner_uuid = ?")) {
+        try (PreparedStatement ps = getConnection().prepareStatement(
+                "SELECT COUNT(*) FROM flats WHERE owner_uuid = ?")) {
             ps.setString(1, player.getUniqueId().toString());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -310,7 +329,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     @Override
     public synchronized boolean existsFlat(@NotNull String name) {
-        try (PreparedStatement ps = connection.prepareStatement(getExistsFlatSql())) {
+        try (PreparedStatement ps = getConnection().prepareStatement(getExistsFlatSql())) {
             ps.setString(1, name);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
@@ -323,7 +342,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     @Override
     public synchronized int getTotalFlatsCount() {
-        try (Statement statement = connection.createStatement();
+        try (Statement statement = getConnection().createStatement();
                 ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM flats")) {
             if (rs.next()) {
                 return rs.getInt(1);
@@ -337,7 +356,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
     @Override
     public synchronized @NotNull List<String> getPaginatedFlatNames(int offset, int limit) {
         List<String> names = new ArrayList<>();
-        try (PreparedStatement ps = connection.prepareStatement(
+        try (PreparedStatement ps = getConnection().prepareStatement(
                 "SELECT name FROM flats ORDER BY name LIMIT ? OFFSET ?")) {
             ps.setInt(1, limit);
             ps.setInt(2, offset);
@@ -356,7 +375,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
     public synchronized @NotNull List<String> getFilteredFlatNames(@NotNull String prefix, int limit) {
         List<String> names = new ArrayList<>();
         String escapedPrefix = escapeLikePattern(prefix);
-        try (PreparedStatement ps = connection.prepareStatement(getFilteredFlatNamesSql())) {
+        try (PreparedStatement ps = getConnection().prepareStatement(getFilteredFlatNamesSql())) {
             ps.setString(1, escapedPrefix + "%");
             ps.setInt(2, limit);
             try (ResultSet rs = ps.executeQuery()) {
@@ -384,7 +403,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                   AND min_x <= ?
                   AND max_z >= ?
                   AND min_z <= ?""";
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+        try (PreparedStatement ps = getConnection().prepareStatement(sql)) {
             ps.setString(1, worldName);
             ps.setInt(2, minX);
             ps.setInt(3, maxX);

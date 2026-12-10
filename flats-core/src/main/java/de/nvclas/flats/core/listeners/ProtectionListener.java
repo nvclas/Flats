@@ -2,6 +2,7 @@ package de.nvclas.flats.core.listeners;
 
 import de.nvclas.flats.core.BaseFlats;
 import de.nvclas.flats.core.cache.FlatsCache;
+import de.nvclas.flats.core.storage.StorageException;
 import de.nvclas.flats.core.util.Permission;
 import de.nvclas.flats.core.volumes.Flat;
 import org.bukkit.Location;
@@ -37,10 +38,19 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.vehicle.VehicleDamageEvent;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+
 /**
  * Handles the protection of flats
  */
 public class ProtectionListener implements Listener {
+
+    /**
+     * Stands in for the flat of a location that cannot be checked because the storage is not accessible. It has
+     * neither an owner nor trusted players, so only admins may modify it.
+     */
+    private static final Flat UNKNOWN_FLAT = new Flat("", null, List.of(), new LinkedHashSet<>());
 
     private final BaseFlats plugin;
     private final FlatsCache flatsCache;
@@ -69,7 +79,7 @@ public class ProtectionListener implements Listener {
             return;
         }
         if (event.getInteractionPoint() != null) {
-            Flat flat = flatsCache.getFlatAtLocation(event.getInteractionPoint());
+            Flat flat = getFlatAt(event.getInteractionPoint());
             cancelEventIfPlayerNotTrustedOrOwner(event, flat, event.getPlayer());
         }
     }
@@ -193,17 +203,23 @@ public class ProtectionListener implements Listener {
 
     @EventHandler
     public void onBlockExplode(BlockExplodeEvent event) {
-        if (getFlatAt(event.getBlock()) == null) {
-            event.blockList().removeIf(block -> getFlatAt(block) != null);
-        }
+        event.blockList().removeIf(block -> reachesIntoFlat(event.getBlock(), block));
     }
 
     private Flat getFlatAt(@NotNull Block block) {
-        return flatsCache.getFlatAtLocation(block.getLocation());
+        return getFlatAt(block.getLocation());
     }
 
     private Flat getFlatAt(@NotNull Entity entity) {
-        return flatsCache.getFlatAtLocation(entity.getLocation());
+        return getFlatAt(entity.getLocation());
+    }
+
+    private Flat getFlatAt(@NotNull Location location) {
+        try {
+            return flatsCache.getFlatAtLocation(location);
+        } catch (StorageException e) {
+            return UNKNOWN_FLAT;
+        }
     }
 
     private void cancelEventIfPlayerNotTrustedOrOwner(@NotNull Cancellable event, Flat flat, @NotNull Entity entity) {
@@ -241,6 +257,6 @@ public class ProtectionListener implements Listener {
      */
     private boolean reachesIntoFlat(@NotNull Block source, @NotNull Block target) {
         Flat targetFlat = getFlatAt(target);
-        return targetFlat != null && !Flat.isSame(targetFlat, getFlatAt(source));
+        return targetFlat == UNKNOWN_FLAT || targetFlat != null && !Flat.isSame(targetFlat, getFlatAt(source));
     }
 }

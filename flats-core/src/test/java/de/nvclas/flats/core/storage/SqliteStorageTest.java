@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -96,6 +97,24 @@ class SqliteStorageTest {
         assertTrue(loaded.isOwner(owner), "Owner should be preserved after load");
         assertTrue(loaded.isTrusted(trusted), "Trusted player should be preserved after load");
         assertFalse(loaded.isTrusted(owner), "Owner should not be listed as trusted");
+    }
+
+    @Test
+    @DisplayName("A failed save is reported and leaves no unsaved state in the cache")
+    void testFailedSave() throws SQLException {
+        Area area = Area.fromRawData("world", new Area.Bounds(0, 10, 0, 20, 0, 10), "my_flat");
+        plugin.getStorageAdapter().saveFlat(new Flat("my_flat", area));
+        Flat flat = plugin.getFlatsCache().getExistingFlat("my_flat");
+        File dbFile = new File(plugin.getDataFolder(), plugin.getConfigAdapter().getSqliteFileName());
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + dbFile.getAbsolutePath());
+                Statement stmt = conn.createStatement()) {
+            stmt.execute("CREATE TRIGGER fail_update BEFORE UPDATE ON flats BEGIN SELECT RAISE(ABORT, 'fail'); END");
+        }
+        flat.setOwner(server.addPlayer());
+
+        assertThrows(StorageException.class, () -> plugin.getFlatsCache().save(flat));
+
+        assertFalse(plugin.getFlatsCache().getExistingFlat("my_flat").hasOwner(), "Owner should not be cached");
     }
 
     @Test

@@ -14,6 +14,7 @@ import de.nvclas.flats.core.commands.subcommands.UnclaimSubCommand;
 import de.nvclas.flats.core.commands.subcommands.UntrustSubCommand;
 import de.nvclas.flats.core.commands.subcommands.UpdateSubCommand;
 import de.nvclas.flats.core.config.ConfigAdapter;
+import de.nvclas.flats.core.storage.StorageException;
 import de.nvclas.flats.core.util.CommandUtils;
 import de.nvclas.flats.core.util.I18n;
 import de.nvclas.flats.core.util.Permission;
@@ -65,7 +66,11 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        subCommands.get(args[0].toLowerCase(Locale.ROOT)).execute(player, args);
+        try {
+            subCommands.get(args[0].toLowerCase(Locale.ROOT)).execute(player, args);
+        } catch (StorageException e) {
+            player.sendMessage(plugin.getPrefix() + I18n.translate("error.storage"));
+        }
         return true;
     }
 
@@ -137,11 +142,15 @@ public class MainCommand implements CommandExecutor, TabCompleter {
             return List.of();
         }
 
-        return switch (args.length) {
-            case 1 -> getSubCommandCompletions(player, args[0]);
-            case 2 -> getSecondArgumentCompletions(player, args[0], args[1]);
-            default -> List.of();
-        };
+        try {
+            return switch (args.length) {
+                case 1 -> getSubCommandCompletions(player, args[0]);
+                case 2 -> getSecondArgumentCompletions(player, args[0], args[1]);
+                default -> List.of();
+            };
+        } catch (StorageException e) {
+            return List.of();
+        }
     }
 
     private List<String> getSubCommandCompletions(Player player, String input) {

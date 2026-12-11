@@ -92,6 +92,17 @@ class ProtectionListenerTest {
     }
 
     @Test
+    @DisplayName("Food can be used next to a flat")
+    void foodNextToFlat() {
+        PlayerInteractEvent event = new PlayerInteractEvent(player, Action.RIGHT_CLICK_BLOCK,
+                new ItemStack(Material.COOKED_BEEF), belowBlock, BlockFace.UP);
+
+        listener.onPlayerInteract(event);
+
+        assertEquals(Event.Result.DEFAULT, event.useItemInHand());
+    }
+
+    @Test
     @DisplayName("Buckets cannot be emptied or filled inside a flat")
     void buckets() {
         PlayerBucketEmptyEvent empty = new PlayerBucketEmptyEvent(player, insideBlock, belowBlock, BlockFace.UP,

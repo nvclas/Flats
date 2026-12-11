@@ -37,7 +37,9 @@ import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.vehicle.VehicleDamageEvent;
+import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -107,10 +109,7 @@ public class ProtectionListener implements Listener {
 
     @EventHandler
     public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
-        Entity damager = event.getDamager();
-        if (damager instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter) {
-            damager = shooter;
-        }
+        Entity damager = resolveShooter(event.getDamager());
         if (damager instanceof Player) {
             cancelEventIfPlayerNotTrustedOrOwner(event, getFlatAt(event.getEntity()), damager);
         }
@@ -123,8 +122,8 @@ public class ProtectionListener implements Listener {
 
     @EventHandler
     public void onVehicleDamage(VehicleDamageEvent event) {
-        Entity attacker = event.getAttacker();
-        if (attacker != null) {
+        Entity attacker = resolveShooter(event.getAttacker());
+        if (attacker instanceof Player) {
             cancelEventIfPlayerNotTrustedOrOwner(event, getFlatAt(event.getVehicle()), attacker);
         }
     }
@@ -247,16 +246,33 @@ public class ProtectionListener implements Listener {
 
     /**
      * Denies the use of the held item if it would affect a flat next to the clicked block, e.g. by placing an armor
-     * stand or using a spawn egg. The interaction with the clicked block itself stays unaffected.
+     * stand or using a spawn egg. Food stays usable. The interaction with the clicked block itself stays unaffected.
      */
     private void denyItemUseIntoFlat(@NotNull PlayerInteractEvent event, @NotNull Block clickedBlock) {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        if (isFood(event.getItem())) {
             return;
         }
         Flat flat = getFlatAt(clickedBlock.getRelative(event.getBlockFace()));
         if (!mayModify(flat, event.getPlayer())) {
             event.setUseItemInHand(Event.Result.DENY);
         }
+    }
+
+    private boolean isFood(@Nullable ItemStack item) {
+        return item != null && item.getType().isEdible();
+    }
+
+    /**
+     * Returns the shooter if the entity is a projectile, otherwise the entity itself.
+     */
+    private @Nullable Entity resolveShooter(@Nullable Entity entity) {
+        if (entity instanceof Projectile projectile && projectile.getShooter() instanceof Entity shooter) {
+            return shooter;
+        }
+        return entity;
     }
 
     /**

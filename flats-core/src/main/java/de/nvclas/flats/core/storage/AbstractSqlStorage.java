@@ -105,10 +105,11 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
      */
     private @NotNull Connection getConnection() throws SQLException {
         if (!connection.isValid(VALIDATION_TIMEOUT_SECONDS)) {
-            if (Instant.now().isBefore(nextReconnectAttempt)) {
+            Instant now = Instant.now();
+            if (now.isBefore(nextReconnectAttempt)) {
                 throw new StorageException("Database is unavailable");
             }
-            nextReconnectAttempt = Instant.now().plus(RECONNECT_DELAY);
+            nextReconnectAttempt = now.plus(RECONNECT_DELAY);
             connection.close();
             openConnection();
             nextReconnectAttempt = Instant.MIN;
@@ -242,6 +243,11 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, e, () -> "Could not set auto-commit to true");
         }
+    }
+
+    private @NotNull StorageException failure(@NotNull String message, @NotNull SQLException cause) {
+        plugin.getLogger().log(Level.SEVERE, cause, () -> message);
+        return new StorageException(message, cause);
     }
 
     @Override
@@ -397,11 +403,6 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
         } catch (SQLException e) {
             throw failure("Could not get filtered flat names", e);
         }
-    }
-
-    private @NotNull StorageException failure(@NotNull String message, @NotNull SQLException cause) {
-        plugin.getLogger().log(Level.SEVERE, cause, () -> message);
-        return new StorageException(message, cause);
     }
 
     protected @NotNull String escapeLikePattern(@NotNull String input) {

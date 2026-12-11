@@ -4,6 +4,7 @@ import de.nvclas.flats.core.BaseFlats;
 import de.nvclas.flats.core.cache.FlatsCache;
 import de.nvclas.flats.core.commands.SubCommand;
 import de.nvclas.flats.core.config.ConfigAdapter;
+import de.nvclas.flats.core.util.CommandUtils;
 import de.nvclas.flats.core.util.I18n;
 import de.nvclas.flats.core.util.Permission;
 import de.nvclas.flats.core.volumes.Flat;
@@ -38,8 +39,8 @@ public class ClaimSubCommand implements SubCommand {
             return;
         }
         if (flat.hasOwner()) {
-            player.sendMessage(
-                    plugin.getPrefix() + I18n.translate("claim.already_owned_by", flat.getOwner().getName()));
+            player.sendMessage(plugin.getPrefix() + I18n.translate("claim.already_owned_by",
+                    CommandUtils.findPlayerName(flat.getOwner())));
             return;
         }
         if (!Permission.hasAdminPermission(plugin, player) &&

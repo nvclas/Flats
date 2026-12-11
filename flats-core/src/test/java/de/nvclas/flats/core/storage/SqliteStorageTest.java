@@ -12,6 +12,7 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.MockBukkitExtension;
 import org.mockbukkit.mockbukkit.MockBukkitInject;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
 import java.sql.Connection;
@@ -20,10 +21,13 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -74,6 +78,54 @@ class SqliteStorageTest {
         assertEquals(0, loadedArea.getMinZ(), "minZ should be preserved");
         assertEquals(10, loadedArea.getMaxZ(), "maxZ should be preserved");
         assertNull(loadedArea.getPos1().getWorld(), "World reference should remain null for an unloaded world");
+    }
+
+    @Test
+    @DisplayName("Owner and trusted players are restored after loading a flat")
+    void testLoadFlatWithPlayers() {
+        PlayerMock owner = server.addPlayer();
+        PlayerMock trusted = server.addPlayer();
+        Flat flat = new Flat("my_flat",
+                Area.fromRawData("world", new Area.Bounds(0, 10, 0, 20, 0, 10), "my_flat"));
+        flat.setOwner(owner);
+        flat.addTrusted(trusted);
+        plugin.getStorageAdapter().saveFlat(flat);
+
+        Flat loaded = plugin.getStorageAdapter().loadFlat("my_flat");
+
+        assertNotNull(loaded, "Flat should be loaded");
+        assertTrue(loaded.isOwner(owner), "Owner should be preserved after load");
+        assertTrue(loaded.isTrusted(trusted), "Trusted player should be preserved after load");
+        assertFalse(loaded.isTrusted(owner), "Owner should not be listed as trusted");
+    }
+
+    @Test
+    @DisplayName("A failed save is reported and leaves no unsaved state in the cache")
+    void testFailedSave() throws SQLException {
+        Area area = Area.fromRawData("world", new Area.Bounds(0, 10, 0, 20, 0, 10), "my_flat");
+        plugin.getStorageAdapter().saveFlat(new Flat("my_flat", area));
+        Flat flat = plugin.getFlatsCache().getExistingFlat("my_flat");
+        File dbFile = new File(plugin.getDataFolder(), plugin.getConfigAdapter().getSqliteFileName());
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + dbFile.getAbsolutePath());
+                Statement stmt = conn.createStatement()) {
+            stmt.execute("CREATE TRIGGER fail_update BEFORE UPDATE ON flats BEGIN SELECT RAISE(ABORT, 'fail'); END");
+        }
+        flat.setOwner(server.addPlayer());
+
+        assertThrows(StorageException.class, () -> plugin.getFlatsCache().save(flat));
+
+        assertFalse(plugin.getFlatsCache().getExistingFlat("my_flat").hasOwner(), "Owner should not be cached");
+    }
+
+    @Test
+    @DisplayName("Filtering flat names treats wildcards in the prefix literally")
+    void testFilteredFlatNames() {
+        Area area = Area.fromRawData("world", new Area.Bounds(0, 10, 0, 20, 0, 10), "my_flat");
+        plugin.getStorageAdapter().saveFlat(new Flat("my_flat", area));
+        plugin.getStorageAdapter().saveFlat(new Flat("myXflat", area));
+
+        assertEquals(List.of("my_flat"), plugin.getStorageAdapter().getFilteredFlatNames("my_", 10),
+                "Underscore should not match any character");
     }
 
     @Test

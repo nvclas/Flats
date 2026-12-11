@@ -117,5 +117,4 @@ public abstract class BaseFlats extends JavaPlugin {
         pm.registerEvents(new PlayerMoveListener(this), this);
         pm.registerEvents(new FlatEnteredOrLeftListener(this), this);
     }
-
 }

@@ -12,5 +12,4 @@ public interface MigrationService {
      * This method should be called upon initial plugin enablement to ensure data compatibility.
      */
     void migrate();
-
 }

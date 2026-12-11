@@ -4,6 +4,7 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import de.nvclas.flats.core.events.FlatUpdateEvent;
 import de.nvclas.flats.core.storage.StorageAdapter;
+import de.nvclas.flats.core.storage.StorageException;
 import de.nvclas.flats.core.volumes.Area;
 import de.nvclas.flats.core.volumes.Flat;
 import lombok.RequiredArgsConstructor;
@@ -170,12 +171,19 @@ public class FlatsCache {
      * Saves the specified {@link Flat} to persistent storage and updates the internal cache.
      * The provided flat must have a valid name and adhere to the system's required state.
      * An {@link FlatUpdateEvent} of type {@link FlatUpdateEvent.Action#UPDATED} is triggered
-     * upon successful completion.
+     * afterwards.
      *
      * @param flat The {@link Flat} to be saved. Must not be null.
+     * @throws StorageException if saving fails. The flat is removed from the cache, so it is loaded again on the
+     *                          next access.
      */
     public void save(@NotNull Flat flat) {
-        storageAdapter.saveFlat(flat);
+        try {
+            storageAdapter.saveFlat(flat);
+        } catch (StorageException e) {
+            cache.invalidate(normalizeName(flat.getName()));
+            throw e;
+        }
         cache.put(normalizeName(flat.getName()), flat);
 
         fireEvent(flat, FlatUpdateEvent.Action.UPDATED);
@@ -224,12 +232,12 @@ public class FlatsCache {
     }
 
     /**
-     * Retrieves the total count of flats currently stored in the cache or backend system.
+     * Retrieves the total count of flats currently stored.
      *
      * <p>
      * This method delegates the retrieval to the underlying {@link StorageAdapter}.
      *
-     * @return The total number of flats across all storage layers.
+     * @return The total number of stored flats.
      */
     public int getTotalFlatsCount() {
         return storageAdapter.getTotalFlatsCount();
@@ -282,6 +290,7 @@ public class FlatsCache {
      * @param maxX      the maximum X-coordinate of the bounding box.
      * @param minZ      the minimum Z-coordinate of the bounding box.
      * @param maxZ      the maximum Z-coordinate of the bounding box.
+     * @return a list of the intersecting {@link Area}s; never {@code null}.
      */
     public @NotNull List<Area> getAreasIntersecting(@NotNull String worldName, int minX, int maxX, int minZ, int maxZ) {
         return storageAdapter.getAreasIntersecting(worldName, minX, maxX, minZ, maxZ);

@@ -73,7 +73,3 @@ tasks.shadowJar {
 tasks.jar {
     enabled = false
 }
-
-tasks.test {
-    useJUnitPlatform()
-}

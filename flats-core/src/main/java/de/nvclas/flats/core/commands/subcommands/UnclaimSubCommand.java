@@ -33,9 +33,9 @@ public class UnclaimSubCommand implements SubCommand {
         if (flat == null) {
             return;
         }
-        player.sendMessage(plugin.getPrefix() + I18n.translate("unclaim.success"));
-        flat.setOwner(null);
+        flat.removeOwner();
         flat.getTrusted().clear();
         flatsCache.save(flat);
+        player.sendMessage(plugin.getPrefix() + I18n.translate("unclaim.success"));
     }
 }

@@ -93,7 +93,7 @@ public class ShowSubCommand implements SubCommand {
 
     /**
      * Spawns one thin, stretched {@link BlockDisplay} per edge to draw the cube frame.
-     * Display entities render at normal entity view distance (far better than particles),
+     * Display entities render at normal entity view distance,
      * have no collision, and are made visible only to the requesting player.
      */
     private void showFrames(@NotNull Player player, @NotNull List<Area.Edge> edges) {

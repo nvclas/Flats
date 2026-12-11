@@ -4,13 +4,15 @@ import de.nvclas.flats.core.BaseFlats;
 import de.nvclas.flats.core.cache.FlatsCache;
 import de.nvclas.flats.core.commands.SubCommand;
 import de.nvclas.flats.core.config.ConfigAdapter;
+import de.nvclas.flats.core.util.CommandUtils;
 import de.nvclas.flats.core.util.I18n;
 import de.nvclas.flats.core.util.Permission;
 import de.nvclas.flats.core.volumes.Area;
 import de.nvclas.flats.core.volumes.Flat;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.UUID;
 
 public class InfoSubCommand implements SubCommand {
 
@@ -63,11 +65,11 @@ public class InfoSubCommand implements SubCommand {
     }
 
     private void sendOwnerInfo(Player player, Flat flat) {
-        OfflinePlayer owner = flat.getOwner();
-        if (owner == null) {
+        if (!flat.hasOwner()) {
             player.sendMessage(plugin.getPrefix() + I18n.translate("info.unoccupied"));
         } else {
-            player.sendMessage(plugin.getPrefix() + I18n.translate("info.owner", owner.getName()));
+            player.sendMessage(plugin.getPrefix() + I18n.translate("info.owner",
+                    CommandUtils.findPlayerName(flat.getOwner())));
         }
     }
 
@@ -76,10 +78,12 @@ public class InfoSubCommand implements SubCommand {
             return;
         }
         player.sendMessage(plugin.getPrefix() + I18n.translate("info.trusted_header"));
-        for (OfflinePlayer trustedPlayer : flat.getTrusted()) {
+        for (UUID trustedPlayer : flat.getTrusted()) {
             String messageKey = flat.getTrusted()
-                    .getLast() == trustedPlayer ? "info.trusted_last" : "info.trusted_item";
-            player.sendMessage(plugin.getPrefix() + I18n.translate(messageKey, trustedPlayer.getName()));
+                    .getLast()
+                    .equals(trustedPlayer) ? "info.trusted_last" : "info.trusted_item";
+            player.sendMessage(
+                    plugin.getPrefix() + I18n.translate(messageKey, CommandUtils.findPlayerName(trustedPlayer)));
         }
     }
 

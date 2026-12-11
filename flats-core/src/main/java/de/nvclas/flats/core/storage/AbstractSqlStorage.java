@@ -16,20 +16,31 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.SequencedSet;
 import java.util.UUID;
 import java.util.logging.Level;
 
 @SuppressWarnings({"SqlSourceToSinkFlow", "java:S2077"}) // SQL comes from internal classes, they are safe
 public abstract class AbstractSqlStorage implements StorageAdapter {
 
+    protected static final int CONNECT_TIMEOUT_MILLIS = 3000;
+    private static final int VALIDATION_TIMEOUT_SECONDS = 2;
+    private static final Duration RECONNECT_DELAY = Duration.ofSeconds(5);
+
     protected final BaseFlats plugin;
     protected Connection connection;
+    private Instant nextReconnectAttempt = Instant.MIN;
 
     protected AbstractSqlStorage(@NotNull BaseFlats plugin) {
         this.plugin = plugin;
     }
+
+    protected abstract @NotNull String getDriverClassName();
 
     protected abstract @NotNull String getJdbcUrl();
 
@@ -50,7 +61,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
     }
 
     protected @NotNull String getFilteredFlatNamesSql() {
-        return "SELECT name FROM flats WHERE name LIKE ? ESCAPE '\\' ORDER BY name LIMIT ?";
+        return "SELECT name FROM flats WHERE name LIKE ? ESCAPE '!' ORDER BY name LIMIT ?";
     }
 
     protected @Nullable String getUsername() {
@@ -67,17 +78,54 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     @Override
     public void initConnection() {
+        loadDriver();
         try {
-            String username = getUsername();
-            if (username != null) {
-                connection = DriverManager.getConnection(getJdbcUrl(), username, getPassword());
-            } else {
-                connection = DriverManager.getConnection(getJdbcUrl());
-            }
-
-            configureConnection(connection);
+            openConnection();
         } catch (SQLException e) {
             throw new IllegalStateException("Could not initialize database connection", e);
+        }
+    }
+
+    private void openConnection() throws SQLException {
+        String username = getUsername();
+        if (username != null) {
+            connection = DriverManager.getConnection(getJdbcUrl(), username, getPassword());
+        } else {
+            connection = DriverManager.getConnection(getJdbcUrl());
+        }
+
+        configureConnection(connection);
+    }
+
+    /**
+     * Returns the database connection and opens a new one if the current connection is no longer valid.
+     * After a failed attempt, the next one is made once {@link #RECONNECT_DELAY} has passed.
+     *
+     * @throws StorageException if the connection is invalid and no new attempt is due yet
+     */
+    private @NotNull Connection getConnection() throws SQLException {
+        if (!connection.isValid(VALIDATION_TIMEOUT_SECONDS)) {
+            Instant now = Instant.now();
+            if (now.isBefore(nextReconnectAttempt)) {
+                throw new StorageException("Database is unavailable");
+            }
+            nextReconnectAttempt = now.plus(RECONNECT_DELAY);
+            connection.close();
+            openConnection();
+            nextReconnectAttempt = Instant.MIN;
+        }
+        return connection;
+    }
+
+    /**
+     * Registers the JDBC driver. Drivers from the {@code libraries} of the plugin.yml are not discovered by
+     * {@link DriverManager} on its own.
+     */
+    private void loadDriver() {
+        try {
+            Class.forName(getDriverClassName());
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("Could not load database driver " + getDriverClassName(), e);
         }
     }
 
@@ -112,7 +160,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
     @Override
     public synchronized void saveFlat(@NotNull Flat flat) {
         try {
-            connection.setAutoCommit(false);
+            getConnection().setAutoCommit(false);
 
             upsertFlatMetadata(flat);
             replaceAreas(flat);
@@ -121,7 +169,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
             connection.commit();
         } catch (SQLException e) {
             rollbackTransaction(e);
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not save flat " + flat.getName());
+            throw failure("Could not save flat " + flat.getName(), e);
         } finally {
             resetAutoCommit();
         }
@@ -130,7 +178,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
     private void upsertFlatMetadata(@NotNull Flat flat) throws SQLException {
         try (PreparedStatement ps = connection.prepareStatement(getUpsertFlatSql())) {
             ps.setString(1, flat.getName());
-            ps.setString(2, flat.getOwner() == null ? null : flat.getOwner().getUniqueId().toString());
+            ps.setString(2, flat.getOwner() == null ? null : flat.getOwner().toString());
             ps.executeUpdate();
         }
     }
@@ -166,9 +214,9 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
         try (PreparedStatement ps = connection.prepareStatement(
                 "INSERT INTO trusted (flat_name, player_uuid) VALUES (?, ?)")) {
-            for (OfflinePlayer player : flat.getTrusted()) {
+            for (UUID playerId : flat.getTrusted()) {
                 ps.setString(1, flat.getName());
-                ps.setString(2, player.getUniqueId().toString());
+                ps.setString(2, playerId.toString());
                 ps.addBatch();
             }
             ps.executeBatch();
@@ -177,7 +225,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     private void rollbackTransaction(@NotNull SQLException originalException) {
         try {
-            if (connection != null) {
+            if (!connection.isClosed()) {
                 connection.rollback();
             }
         } catch (SQLException e) {
@@ -189,12 +237,17 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     private void resetAutoCommit() {
         try {
-            if (connection != null) {
+            if (!connection.isClosed()) {
                 connection.setAutoCommit(true);
             }
         } catch (SQLException e) {
             plugin.getLogger().log(Level.SEVERE, e, () -> "Could not set auto-commit to true");
         }
+    }
+
+    private @NotNull StorageException failure(@NotNull String message, @NotNull SQLException cause) {
+        plugin.getLogger().log(Level.SEVERE, cause, () -> message);
+        return new StorageException(message, cause);
     }
 
     @Override
@@ -206,25 +259,22 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
             }
 
             List<Area> areas = loadAreas(metadata.name());
-            List<OfflinePlayer> trusted = loadTrustedPlayers(metadata.name());
+            SequencedSet<UUID> trusted = loadTrustedPlayers(metadata.name());
 
             return new Flat(metadata.name(), metadata.owner(), areas, trusted);
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not load flat " + name);
-            return null;
+            throw failure("Could not load flat " + name, e);
         }
     }
 
     private @Nullable FlatMetadata loadMetadata(@NotNull String flatName) throws SQLException {
-        try (PreparedStatement ps = connection.prepareStatement(getLoadFlatMetadataSql())) {
+        try (PreparedStatement ps = getConnection().prepareStatement(getLoadFlatMetadataSql())) {
             ps.setString(1, flatName);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     String name = rs.getString("name");
                     String uuidStr = rs.getString("owner_uuid");
-                    OfflinePlayer owner = uuidStr != null && !uuidStr.isEmpty()
-                            ? Bukkit.getOfflinePlayer(UUID.fromString(uuidStr))
-                            : null;
+                    UUID owner = uuidStr != null && !uuidStr.isEmpty() ? UUID.fromString(uuidStr) : null;
                     return new FlatMetadata(name, owner);
                 }
             }
@@ -246,8 +296,8 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
         return areas;
     }
 
-    private @NotNull List<OfflinePlayer> loadTrustedPlayers(@NotNull String flatName) throws SQLException {
-        List<OfflinePlayer> trusted = new ArrayList<>();
+    private @NotNull SequencedSet<UUID> loadTrustedPlayers(@NotNull String flatName) throws SQLException {
+        SequencedSet<UUID> trusted = new LinkedHashSet<>();
         try (PreparedStatement ps = connection.prepareStatement(
                 "SELECT player_uuid FROM trusted WHERE flat_name = ?")) {
             ps.setString(1, flatName);
@@ -255,7 +305,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                 while (rs.next()) {
                     String uuidStr = rs.getString("player_uuid");
                     if (uuidStr != null && !uuidStr.isEmpty()) {
-                        trusted.add(Bukkit.getOfflinePlayer(UUID.fromString(uuidStr)));
+                        trusted.add(UUID.fromString(uuidStr));
                     }
                 }
             }
@@ -265,17 +315,18 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     @Override
     public synchronized void deleteFlat(@NotNull String name) {
-        try (PreparedStatement ps = connection.prepareStatement(getDeleteFlatSql())) {
+        try (PreparedStatement ps = getConnection().prepareStatement(getDeleteFlatSql())) {
             ps.setString(1, name);
             ps.executeUpdate();
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not delete flat " + name);
+            throw failure("Could not delete flat " + name, e);
         }
     }
 
     @Override
     public synchronized int getOwnedFlatsCount(@NotNull OfflinePlayer player) {
-        try (PreparedStatement ps = connection.prepareStatement("SELECT COUNT(*) FROM flats WHERE owner_uuid = ?")) {
+        try (PreparedStatement ps = getConnection().prepareStatement(
+                "SELECT COUNT(*) FROM flats WHERE owner_uuid = ?")) {
             ps.setString(1, player.getUniqueId().toString());
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -283,7 +334,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                 }
             }
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not get owned flats count for " + player.getName());
+            throw failure("Could not get owned flats count for " + player.getName(), e);
         }
         return 0;
     }
@@ -295,26 +346,25 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
 
     @Override
     public synchronized boolean existsFlat(@NotNull String name) {
-        try (PreparedStatement ps = connection.prepareStatement(getExistsFlatSql())) {
+        try (PreparedStatement ps = getConnection().prepareStatement(getExistsFlatSql())) {
             ps.setString(1, name);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
             }
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not check if flat exists: " + name);
+            throw failure("Could not check if flat exists: " + name, e);
         }
-        return false;
     }
 
     @Override
     public synchronized int getTotalFlatsCount() {
-        try (Statement statement = connection.createStatement();
-                ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM flats")) {
+        try (Statement statement = getConnection().createStatement(); ResultSet rs = statement.executeQuery(
+                "SELECT COUNT(*) FROM flats")) {
             if (rs.next()) {
                 return rs.getInt(1);
             }
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not get total flats count");
+            throw failure("Could not get total flats count", e);
         }
         return 0;
     }
@@ -322,7 +372,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
     @Override
     public synchronized @NotNull List<String> getPaginatedFlatNames(int offset, int limit) {
         List<String> names = new ArrayList<>();
-        try (PreparedStatement ps = connection.prepareStatement(
+        try (PreparedStatement ps = getConnection().prepareStatement(
                 "SELECT name FROM flats ORDER BY name LIMIT ? OFFSET ?")) {
             ps.setInt(1, limit);
             ps.setInt(2, offset);
@@ -331,17 +381,17 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                     names.add(rs.getString("name"));
                 }
             }
+            return names;
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not get paginated flat names");
+            throw failure("Could not get paginated flat names", e);
         }
-        return names;
     }
 
     @Override
     public synchronized @NotNull List<String> getFilteredFlatNames(@NotNull String prefix, int limit) {
         List<String> names = new ArrayList<>();
         String escapedPrefix = escapeLikePattern(prefix);
-        try (PreparedStatement ps = connection.prepareStatement(getFilteredFlatNamesSql())) {
+        try (PreparedStatement ps = getConnection().prepareStatement(getFilteredFlatNamesSql())) {
             ps.setString(1, escapedPrefix + "%");
             ps.setInt(2, limit);
             try (ResultSet rs = ps.executeQuery()) {
@@ -349,14 +399,14 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                     names.add(rs.getString("name"));
                 }
             }
+            return names;
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not get filtered flat names");
+            throw failure("Could not get filtered flat names", e);
         }
-        return names;
     }
 
     protected @NotNull String escapeLikePattern(@NotNull String input) {
-        return input.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return input.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     @Override
@@ -369,7 +419,7 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                   AND min_x <= ?
                   AND max_z >= ?
                   AND min_z <= ?""";
-        try (PreparedStatement ps = connection.prepareStatement(sql)) {
+        try (PreparedStatement ps = getConnection().prepareStatement(sql)) {
             ps.setString(1, worldName);
             ps.setInt(2, minX);
             ps.setInt(3, maxX);
@@ -380,10 +430,10 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
                     areas.add(mapResultSetToArea(rs, rs.getString("flat_name")));
                 }
             }
+            return areas;
         } catch (SQLException e) {
-            plugin.getLogger().log(Level.SEVERE, e, () -> "Could not get areas intersecting " + worldName);
+            throw failure("Could not get areas intersecting " + worldName, e);
         }
-        return areas;
     }
 
     private @NotNull Area mapResultSetToArea(@NotNull ResultSet rs, @NotNull String flatName) throws SQLException {
@@ -398,6 +448,6 @@ public abstract class AbstractSqlStorage implements StorageAdapter {
         return Area.fromRawData(worldName, new Area.Bounds(minX, maxX, minY, maxY, minZ, maxZ), flatName);
     }
 
-    private record FlatMetadata(@NotNull String name, @Nullable OfflinePlayer owner) {
+    private record FlatMetadata(@NotNull String name, @Nullable UUID owner) {
     }
 }

@@ -37,7 +37,7 @@ public abstract class Config {
      * configuration file exists, and if not, attempts to create it. Once the file
      * is validated or created, it is loaded into a {@link YamlConfiguration} object.
      * <p>
-     * If the configuration file already exists, a log message is generated with a
+     * If the configuration file is newly created, a log message is generated with a
      * {@link Level#CONFIG} severity. If file creation fails, an error message is
      * logged with a {@link Level#SEVERE} severity, including details about the
      * failure.

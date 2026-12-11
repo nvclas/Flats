@@ -4,6 +4,7 @@ import de.nvclas.flats.core.BaseFlats;
 import de.nvclas.flats.core.cache.FlatsCache;
 import de.nvclas.flats.core.cache.SpatialIndex;
 import de.nvclas.flats.core.events.FlatEnteredOrLeftEvent;
+import de.nvclas.flats.core.storage.StorageException;
 import de.nvclas.flats.core.volumes.Flat;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -83,7 +84,12 @@ public class PlayerMoveListener implements Listener {
         }
 
         Flat currentFlat = playerFlats.get(player);
-        Flat newFlat = flatsCache.getFlatAtLocation(location);
+        Flat newFlat;
+        try {
+            newFlat = flatsCache.getFlatAtLocation(location);
+        } catch (StorageException e) {
+            return;
+        }
 
         if (Flat.isSame(currentFlat, newFlat)) {
             return;

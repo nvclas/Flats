@@ -109,12 +109,15 @@ public class Area {
 
     private static boolean isEdge(@NotNull Location a, @NotNull Location b) {
         int sameCoords = 0;
-        if (a.getX() == b.getX())
+        if (a.getX() == b.getX()) {
             sameCoords++;
-        if (a.getY() == b.getY())
+        }
+        if (a.getY() == b.getY()) {
             sameCoords++;
-        if (a.getZ() == b.getZ())
+        }
+        if (a.getZ() == b.getZ()) {
             sameCoords++;
+        }
         return sameCoords == 2;
     }
 
@@ -151,7 +154,7 @@ public class Area {
     /**
      * Computes the 12 edges of this area's bounding box, in world space (i.e. at block
      * boundaries, one block "outside" the max coordinates, so the frame wraps the full
-     * volume rather than cutting through the outer blocks).
+     * volume).
      *
      * @return a list of the 12 {@link Edge}s of the bounding box, or an empty list if this
      * area's world is not currently loaded.
@@ -227,5 +230,4 @@ public class Area {
             return worldName + ":" + minX + "," + minY + "," + minZ + ";" + maxX + "," + maxY + "," + maxZ;
         }
     }
-
 }

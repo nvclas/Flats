@@ -13,5 +13,4 @@ public interface SubCommand {
      * @param args   The arguments passed to the command, including the subcommand itself. Must be non-null and non-null elements.
      */
     void execute(@NotNull Player player, @NotNull String @NotNull [] args);
-
 }

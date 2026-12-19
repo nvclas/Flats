@@ -59,7 +59,6 @@ public class SettingsConfig extends Config implements ConfigAdapter {
         return getConfigFile().getString(PATH_LANGUAGE, DEFAULT_LANGUAGE);
     }
 
-
     /**
      * Retrieves the maximum allowed size for a flat from the configuration.
      * <p>
@@ -113,7 +112,7 @@ public class SettingsConfig extends Config implements ConfigAdapter {
      * <p>
      * If no specific value is set in the configuration, a default value is returned.
      *
-     * @return the inside gamemode setting as a non-null {@code String}.
+     * @return the inside gamemode setting as a non-null {@link GameMode}.
      */
     @Override
     public @NotNull GameMode getInsideGamemode() {
@@ -125,7 +124,7 @@ public class SettingsConfig extends Config implements ConfigAdapter {
      * <p>
      * If no specific gamemode is set in the configuration, a default value is returned.
      *
-     * @return the outside gamemode setting as a non-null {@code String}.
+     * @return the outside gamemode setting as a non-null {@link GameMode}.
      */
     @Override
     public @NotNull GameMode getOutsideGamemode() {

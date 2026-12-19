@@ -9,6 +9,8 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.UUID;
+
 /**
  * Utility class that provides methods for working with commands and player-related operations.
  */
@@ -35,10 +37,21 @@ public class CommandUtils {
     }
 
     /**
+     * Finds the last known name of a player.
+     *
+     * @param playerId The unique id of the player. Must not be null.
+     * @return The name of the player, or {@code null} if the server does not know it.
+     */
+    public @Nullable String findPlayerName(@NotNull UUID playerId) {
+        return Bukkit.getOfflinePlayer(playerId).getName();
+    }
+
+    /**
      * Checks if the specified command is on cooldown for the given player.
      * <p>
      * If the command is on cooldown, informs the player of the remaining delay.
      *
+     * @param plugin          The {@link BaseFlats} plugin instance. Must not be null.
      * @param player          The {@link Player} for whom the cooldown is being checked. Must not be null.
      * @param fullCommandName The name of the command to check. Must not be null.
      * @return {@code true} if the command is on cooldown for the player, {@code false} otherwise.
@@ -52,5 +65,4 @@ public class CommandUtils {
         }
         return false;
     }
-
 }

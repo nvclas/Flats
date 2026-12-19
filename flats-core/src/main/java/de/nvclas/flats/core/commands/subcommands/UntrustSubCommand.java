@@ -51,5 +51,4 @@ public class UntrustSubCommand implements SubCommand {
         flatsCache.save(flat);
         player.sendMessage(plugin.getPrefix() + I18n.translate("untrust.success", target.getName()));
     }
-
 }

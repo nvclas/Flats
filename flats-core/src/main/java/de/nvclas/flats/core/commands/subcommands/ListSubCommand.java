@@ -4,6 +4,7 @@ import de.nvclas.flats.core.BaseFlats;
 import de.nvclas.flats.core.cache.FlatsCache;
 import de.nvclas.flats.core.commands.SubCommand;
 import de.nvclas.flats.core.config.ConfigAdapter;
+import de.nvclas.flats.core.util.CommandUtils;
 import de.nvclas.flats.core.util.I18n;
 import de.nvclas.flats.core.util.Permission;
 import de.nvclas.flats.core.volumes.Flat;
@@ -64,9 +65,9 @@ public class ListSubCommand implements SubCommand {
             if (!flat.hasOwner()) {
                 player.sendMessage(plugin.getPrefix() + I18n.translate("info.unoccupied"));
             } else {
-                player.sendMessage(plugin.getPrefix() + I18n.translate("info.owner", flat.getOwner().getName()));
+                player.sendMessage(plugin.getPrefix() + I18n.translate("info.owner",
+                        CommandUtils.findPlayerName(flat.getOwner())));
             }
         }
     }
-
 }

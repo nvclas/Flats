@@ -37,6 +37,7 @@ public class SelectionItem {
      * Creates and returns a preconfigured {@link ItemStack} representing the selection item.
      * The item has a specific material, gold-colored display name, and disabled italic style.
      *
+     * @param plugin The {@link BaseFlats} plugin instance. Must not be null.
      * @return a non-null {@link ItemStack} representing the selection tool used in various commands or events.
      */
     public static @NotNull ItemStack getItem(@NotNull BaseFlats plugin) {
@@ -51,5 +52,4 @@ public class SelectionItem {
         });
         return is;
     }
-
 }

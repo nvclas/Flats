@@ -10,6 +10,8 @@ import java.util.List;
 
 /**
  * Interface defining persistent storage operations for flats, areas, and trusted players.
+ * <p>
+ * Operations that read or write data throw a {@link StorageException} if the storage cannot be accessed.
  */
 public interface StorageAdapter extends AutoCloseable {
 

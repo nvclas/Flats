@@ -51,5 +51,4 @@ public class TrustSubCommand implements SubCommand {
         flatsCache.save(flat);
         player.sendMessage(plugin.getPrefix() + I18n.translate("trust.success", target.getName()));
     }
-
 }

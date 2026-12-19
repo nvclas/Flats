@@ -12,10 +12,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * The {@code CommandDelayScheduler} class manages delayed execution of commands for specific players.
+ * The {@code CommandDelayScheduler} class manages command cooldowns for specific players.
  * It provides methods to start a delay, retrieve remaining delay time, and stop all active delays.
  * <p>
- * Each instance associates a command with a delay in ticks and schedules a task to decrement the delay over time.
+ * Each instance associates a command with a delay in seconds and schedules a task to decrement the delay over time.
  */
 @Getter
 public class CommandDelayScheduler {
@@ -37,7 +37,7 @@ public class CommandDelayScheduler {
      *
      * @param player  The {@link OfflinePlayer} for whom the delay is being checked.
      * @param command The command whose delay is being retrieved.
-     * @return The remaining delay in ticks, or 0 if no delay is set for the given player and command.
+     * @return The remaining delay in seconds, or 0 if no delay is set for the given player and command.
      */
     public static long getDelay(OfflinePlayer player, String command) {
         UUID playerId = player.getUniqueId();
@@ -83,5 +83,4 @@ public class CommandDelayScheduler {
             }
         }.runTaskTimerAsynchronously(plugin, 0, 20);
     }
-
 }
